@@ -15,6 +15,13 @@ What this script makes (all local, nothing copyrighted):
   * a vidIQ compose request that cuts real stock cat reactions (Pexels) between them
 
 Usage: python3 tablio_ugc.py spec.json OUTDIR [--base-url URL]
+Spec: {"id","kw","bed","data": "survey"|"budget"|{file,title,cols,rows},
+       "seq": [{"kind": screen|paper|crushed|clip|localclip|emoji|end, "dur", "sfx", "top", "label", "label_y", ...}]}
+  clip      = stock clip cut in by vidIQ compose: "src" (Pexels mp4 URL), "from", "layout" fill|fit (costs vidIQ credits)
+  localclip = clip file in this repo: "path" (e.g. broll/cat_stare.mp4), "from", "layout" fill|fit, "lofi" (free, fully local)
+  emoji     = fallback reaction: "char" slammed in on black (free, fully local)
+  crushed   = "sender" name under the screenshot (default "bro")
+With no "clip" shots the reel is finished locally as OUTDIR/final.mp4; otherwise OUTDIR/compose.json is the vidIQ request.
 """
 import json, math, os, subprocess, sys, tempfile
 import numpy as np, cv2
@@ -79,6 +86,27 @@ SURVEY = {
              ['Tereza', '21', '5.5', '6.0', '2', 'B', ''], ['Max', '22', '8.0', '5.0', '5', 'D', ''],
              ['Karin', '20', '3.5', '8.0', '1', 'A', ''], ['Viktor', '24', '7.5', '5.5', '4', 'C', '']],
 }
+
+BUDGET = {
+    'file': 'Q4_budget_FINAL_v7.xlsx', 'title': 'Q4 budget - team costs',
+    'cols': ['Item', 'Oct', 'Nov', 'Dec', 'Total', 'Owner', 'Notes'],
+    'rows': [['Software', '1,240', '1,240', '1,310', '3,790', 'IT', ''], ['Travel', '2,880', '3,410', '1,950', '8,240', 'Sales', 'check'],
+             ['Office', '640', '615', '702', '1,957', 'Ops', ''], ['Freelancers', '4,500', '5,200', '6,100', '15,800', 'Mkt', '??'],
+             ['Ads', '3,300', '3,900', '4,750', '11,950', 'Mkt', ''], ['Training', '900', '0', '1,200', '2,100', 'HR', ''],
+             ['Hardware', '2,150', '480', '0', '2,630', 'IT', ''], ['Events', '0', '1,800', '2,400', '4,200', 'Mkt', 'xmas'],
+             ['Catering', '310', '295', '840', '1,445', 'Ops', ''], ['Licences', '760', '760', '760', '2,280', 'IT', ''],
+             ['Consulting', '1,500', '1,500', '0', '3,000', 'Fin', ''], ['Phones', '420', '420', '435', '1,275', 'Ops', ''],
+             ['Cloud', '1,890', '2,040', '2,260', '6,190', 'IT', 'up again'], ['Shipping', '530', '610', '1,120', '2,260', 'Ops', ''],
+             ['Insurance', '980', '980', '980', '2,940', 'Fin', ''], ['Misc', '210', '345', '190', '745', '-', ''],
+             ['Recruiting', '0', '2,500', '0', '2,500', 'HR', ''], ['Subscriptions', '330', '330', '345', '1,005', 'IT', ''],
+             ['Coffee', '120', '135', '160', '415', 'Ops', 'essential'], ['Rent', '6,000', '6,000', '6,000', '18,000', 'Fin', ''],
+             ['Energy', '840', '910', '1,060', '2,810', 'Ops', ''], ['Legal', '0', '1,200', '0', '1,200', 'Fin', ''],
+             ['Gifts', '0', '0', '650', '650', 'HR', ''], ['TOTAL', '29,500', '35,070', '33,212', '97,782', '', '']],
+}
+DATA = {'survey': SURVEY, 'budget': BUDGET}
+def get_data(d):
+    if isinstance(d, dict): return d
+    return DATA.get(d or 'survey', SURVEY)
 
 def sheet_window(w=1600, h=1000, data=SURVEY, sel=(3, 2)):
     """A generic spreadsheet app window (not any vendor's logo)."""
@@ -180,9 +208,9 @@ def keyed(n, pts):
     return np.interp(t, xs, ys)
 
 # ------------------------------------------------------------------ shot: laptop screen filmed badly
-def shot_screen(dur, seed=1, sheet=None):
+def shot_screen(dur, seed=1, data=None):
     n = int(round(dur * FPS))
-    scr = np.asarray(sheet or sheet_window(), np.uint8)
+    scr = np.asarray(sheet_window(data=get_data(data)), np.uint8)
     up = 3
     big = np.repeat(np.repeat(scr, up, 0), up, 1).astype(np.float32)
     mask = np.full((up, up, 3), 0.22, np.float32)
@@ -224,12 +252,14 @@ def shot_screen(dur, seed=1, sheet=None):
 # ------------------------------------------------------------------ shot: crooked printout + thumb
 def printout(w=1240, h=1754, data=SURVEY):
     im = Image.new('RGB', (w, h), (244, 241, 232)); d = ImageDraw.Draw(im)
-    d.text((90, 110), 'Group 4 - survey results', font=font(SANSB, 46), fill=(30, 30, 30))
+    d.text((90, 110), data.get('title', 'Group 4 - survey results'), font=font(SANSB, 46), fill=(30, 30, 30))
     d.text((90, 175), 'printed from ' + data['file'], font=font(SANS, 24), fill=(110, 110, 110))
-    cw = [260, 110, 200, 150, 190, 120]; x0, y0, rh = 90, 260, 54
+    rows = [data['cols'][:6]] + [r[:6] for r in data['rows']]
+    x0, y0, rh = 90, 260, 54
+    cw = [max(font(SANSB if r == 0 else SANS, 27).getlength(row[c]) for r, row in enumerate(rows)) + 30 for c in range(len(rows[0]))]
+    k = min(1.6, (w - 2 * x0) / sum(cw)); cw = [c * k for c in cw]
     xs = [x0]
     for c in cw: xs.append(xs[-1] + c)
-    rows = [data['cols'][:6]] + [r[:6] for r in data['rows']]
     for r, row in enumerate(rows[:26]):
         y = y0 + r * rh
         if r == 0: d.rectangle([x0, y, xs[-1], y + rh], fill=(215, 215, 210))
@@ -253,9 +283,9 @@ def printout(w=1240, h=1754, data=SURVEY):
     shade = np.clip(light, 0.8, 1.15) * (1 - 0.16 * np.linspace(0, 1, w)[None, :])
     return (a * shade[..., None]).clip(0, 255)
 
-def shot_paper(dur, seed=2):
+def shot_paper(dur, seed=2, data=None):
     n = int(round(dur * FPS))
-    pap = printout(); ph, pw = pap.shape[:2]
+    pap = printout(data=get_data(data)); ph, pw = pap.shape[:2]
     quad = np.float32([[60, 470], [1130, 380], [1250, 1960], [-60, 1900]])
     Hb = cv2.getPerspectiveTransform(np.float32([[0, 0], [pw, 0], [pw, ph], [0, ph]]), quad)
     rng = np.random.default_rng(seed)
@@ -282,9 +312,9 @@ def shot_paper(dur, seed=2):
     return out
 
 # ------------------------------------------------------------------ shot: pinch-zoom into a crushed screenshot
-def shot_crushed(dur, seed=3):
+def shot_crushed(dur, seed=3, data=None, sender='bro'):
     n = int(round(dur * FPS))
-    sm = sheet_window(1600, 1000).resize((400, 250), Image.BILINEAR)
+    sm = sheet_window(1600, 1000, data=get_data(data)).resize((400, 250), Image.BILINEAR)
     import io
     for q in (12, 9):                                  # forwarded twice through a chat app
         b = io.BytesIO(); sm.save(b, 'JPEG', quality=q); sm = Image.open(io.BytesIO(b.getvalue())).convert('RGB')
@@ -305,7 +335,7 @@ def shot_crushed(dur, seed=3):
         d.rounded_rectangle([930, 36, 1000, 68], radius=8, outline=(255, 255, 255), width=3)
         d.rectangle([936, 42, 952, 62], fill=(255, 69, 58))                   # 8% battery, of course
         d.rectangle([0, H - 150, W, H], fill=(0, 0, 0))
-        d.text((W / 2, H - 90), 'bro  ·  23:46', font=tt(32, 500), fill=(170, 170, 170), anchor='mm')
+        d.text((W / 2, H - 90), f'{sender}  ·  23:46', font=tt(32, 500), fill=(170, 170, 170), anchor='mm')
         out.append(np.asarray(im))
     return out
 
@@ -329,7 +359,31 @@ def end_card_frames(dur, kw):
         out.append(np.asarray(im))
     return out
 
-SHOTS = {'screen': shot_screen, 'paper': shot_paper, 'crushed': shot_crushed}
+def shot_emoji(dur, seed=4, data=None, char='\U0001F480'):
+    """Fallback reaction: a huge emoji slammed in on black with shake (no stock clip needed)."""
+    n = int(round(dur * FPS)); em = tm.emoji_img(char, 520); rng = np.random.default_rng(seed); out = []
+    for i in range(n):
+        t = i / FPS; s = 1.0 + 0.35 * math.exp(-t * 18) + 0.04 * t
+        im = Image.new('RGB', (W, H), (0, 0, 0)); e2 = em.resize((int(em.width * s), int(em.height * s)), Image.LANCZOS)
+        amp = 30 * math.exp(-t * 6); jx, jy = rng.uniform(-amp, amp), rng.uniform(-amp, amp)
+        im.paste(e2, (int(W / 2 - e2.width / 2 + jx), int(H / 2 - e2.height / 2 + jy)), e2)
+        out.append(np.asarray(im))
+    return out
+
+def shot_localclip(dur, path, start=0.0, layout='fill', lofi=True):
+    """A reaction clip from the repo's broll/ library (no vidIQ credits). fit = letterboxed on black, the meme look."""
+    if layout == 'fit':
+        vf = 'scale=1080:-2' + (',scale=480:-2,scale=1080:-2' if lofi else '') + ',pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black'
+    else:
+        vf = 'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920' + (',scale=540:960,scale=1080:1920' if lofi else '')
+    n = int(round(dur * FPS))
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(start), '-i', path, '-t', str(dur + 0.2), '-vf', vf + ',fps=30',
+                          '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True, check=True).stdout
+    fr = np.frombuffer(raw, np.uint8).reshape(-1, H, W, 3)
+    if len(fr) == 0: raise SystemExit('clip decode failed: ' + path)
+    return [fr[min(i, len(fr) - 1)] for i in range(n)]
+
+SHOTS = {'screen': shot_screen, 'paper': shot_paper, 'crushed': shot_crushed, 'emoji': shot_emoji}
 
 # ------------------------------------------------------------------ io
 def write_mp4(frames, path, crf=27):
@@ -342,7 +396,7 @@ def write_mp4(frames, path, crf=27):
 
 def build_audio(spec, out_mp3):
     """Reuse the meme mixer: pain shots map to 'monitor', cat clips to 'reaction'."""
-    aspec = {'shots': [{'type': 'reaction' if s['kind'] == 'clip' else 'monitor', 'dur': s['dur'], 'sfx': s.get('sfx')}
+    aspec = {'shots': [{'type': 'reaction' if s['kind'] in ('clip', 'emoji', 'localclip') else 'monitor', 'dur': s['dur'], 'sfx': s.get('sfx')}
                        for s in spec['seq'] if s['kind'] != 'end'],
              'end_dur': spec['seq'][-1]['dur'], 'bed': spec.get('bed', 'beat')}
     tmp = tempfile.mkdtemp(); wav = f'{tmp}/mix.wav'; audio.build_mix(aspec, wav)
@@ -364,7 +418,12 @@ def main(spec_path, outdir, base_url=None):
             scenes.append({'type': 'video', 'source': s['src'], 'startFromSeconds': s.get('from', 0), 'duration': s['dur'],
                            'layout': s.get('layout', 'fill')})
             placeholder.append((s, None)); continue
-        frames = end_card_frames(s['dur'], spec['kw']) if s['kind'] == 'end' else SHOTS[s['kind']](s['dur'], seed=k + 1)
+        if s['kind'] == 'end': frames = end_card_frames(s['dur'], spec['kw'])
+        elif s['kind'] == 'localclip':
+            frames = shot_localclip(s['dur'], os.path.join(HERE, '..', s['path']), s.get('from', 0), s.get('layout', 'fill'), s.get('lofi', True))
+        elif s['kind'] == 'emoji': frames = shot_emoji(s['dur'], seed=k + 1, char=s.get('char', '\U0001F480'))
+        elif s['kind'] == 'crushed': frames = shot_crushed(s['dur'], seed=k + 1, data=s.get('data', spec.get('data')), sender=s.get('sender', 'bro'))
+        else: frames = SHOTS[s['kind']](s['dur'], seed=k + 1, data=s.get('data', spec.get('data')))
         name = f'{k}_{s["kind"]}.mp4'; write_mp4(frames, f'{outdir}/{name}')
         Image.fromarray(frames[len(frames) // 2]).save(f'{outdir}/{k}_{s["kind"]}_mid.png')
         scenes.append({'type': 'video', 'source': f'{base_url}/{name}' if base_url else name, 'duration': s['dur']})
@@ -406,6 +465,8 @@ def main(spec_path, outdir, base_url=None):
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', f'{outdir}/preview_noaudio.mp4', '-i', f'{outdir}/mix.mp3', '-c:v', 'copy',
                     '-c:a', 'aac', '-shortest', f'{outdir}/preview.mp4'], check=True)
     os.remove(f'{outdir}/preview_noaudio.mp4')
+    if not any(s['kind'] == 'clip' for s in seq):
+        os.replace(f'{outdir}/preview.mp4', f'{outdir}/final.mp4'); print('final', f'{outdir}/final.mp4')
     print('total', total)
 
 if __name__ == '__main__':

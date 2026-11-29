@@ -1,0 +1,57 @@
+{
+ "id": "ugc_deadline_chat",
+ "kw": "PHOTO",
+ "bed": "beat",
+ "data": "survey",
+ "seq": [
+  {
+   "kind": "crushed",
+   "dur": 1.6,
+   "top": "POV: what the group chat sends 2 hours before the deadline 😔🥀🥀"
+  },
+  {
+   "kind": "clip",
+   "dur": 0.8,
+   "sfx": "scream",
+   "src": "https://videos.pexels.com/video-files/4698373/4698373-hd_1080_1920_25fps.mp4",
+   "from": 2.9,
+   "layout": "fill",
+   "credit": "Artyom Saqib / Pexels"
+  },
+  {
+   "kind": "screen",
+   "dur": 1.0,
+   "sfx": "scratch"
+  },
+  {
+   "kind": "clip",
+   "dur": 0.8,
+   "sfx": "boom",
+   "src": "https://videos.pexels.com/video-files/4039051/4039051-hd_1920_1080_30fps.mp4",
+   "from": 0.5,
+   "layout": "fill",
+   "credit": "Andrew Kota / Pexels",
+   "top": "Send this to the group chat 🥀🥀🥀"
+  },
+  {
+   "kind": "paper",
+   "dur": 1.0,
+   "sfx": "gasp"
+  },
+  {
+   "kind": "clip",
+   "dur": 0.9,
+   "sfx": "laugh",
+   "src": "https://videos.pexels.com/video-files/30198820/12948738_1920_1080_50fps.mp4",
+   "from": 0.2,
+   "layout": "fit",
+   "credit": "x liu / Pexels",
+   "label": "???",
+   "label_y": 1185
+  },
+  {
+   "kind": "end",
+   "dur": 1.9
+  }
+ ]
+}

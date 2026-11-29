@@ -1,0 +1,13 @@
+{"id": "ugc_bro_spreadsheet", "kw": "PHOTO", "bed": "beat",
+ "seq": [
+  {"kind": "screen", "dur": 1.8, "top": "What bro sends when you ask for the spreadsheet 💀💀💀"},
+  {"kind": "clip", "dur": 0.9, "sfx": "scream", "src": "https://videos.pexels.com/video-files/4698373/4698373-hd_1080_1920_25fps.mp4", "from": 2.9, "layout": "fill",
+   "credit": "Artyom Saqib / Pexels https://www.pexels.com/video/close-up-video-of-cat-yawning-4698373/"},
+  {"kind": "paper", "dur": 1.1, "sfx": "scratch"},
+  {"kind": "clip", "dur": 0.9, "sfx": "boom", "top": "Send this to bro 🥀🥀🥀", "src": "https://videos.pexels.com/video-files/4039051/4039051-hd_1920_1080_30fps.mp4", "from": 0.5, "layout": "fill",
+   "credit": "Andrew Kota / Pexels https://www.pexels.com/video/a-cat-on-a-perch-staring-at-the-camera-4039051/"},
+  {"kind": "crushed", "dur": 1.0, "sfx": "gasp"},
+  {"kind": "clip", "dur": 1.1, "sfx": "laugh", "label": "???", "label_y": 1185, "src": "https://videos.pexels.com/video-files/30198820/12948738_1920_1080_50fps.mp4", "from": 0.2, "layout": "fit",
+   "credit": "x liu / Pexels https://www.pexels.com/video/charming-cat-gazes-upwards-with-curiosity-30198820/"},
+  {"kind": "end", "dur": 2.2}
+ ]}
