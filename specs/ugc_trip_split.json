@@ -1,0 +1,26 @@
+{
+ "id": "ugc_trip_split",
+ "kw": "PHOTO",
+ "bed": "beat",
+ "data": {
+  "file": "trip_costs_FINAL.xlsx",
+  "title": "Prague trip - who owes what",
+  "cols": ["Item", "Paid by", "Total", "Split", "Each", "Paid back?"],
+  "rows": [["Airbnb", "Jakub", "640", "6", "106.7", "no"], ["Flights", "Ondra", "894", "6", "149.0", "no"],
+           ["Dinner Fri", "Jakub", "186", "6", "31.0", "yes"], ["Bar", "Tom", "212", "5", "42.4", "??"],
+           ["Uber", "Ondra", "38", "4", "9.5", "no"], ["Groceries", "Klara", "74", "6", "12.3", "yes"],
+           ["Club entry", "Tom", "120", "6", "20.0", "no"], ["Brunch", "Klara", "96", "6", "16.0", "no"],
+           ["Taxi airport", "Jakub", "45", "3", "15.0", "??"], ["Souvenirs", "Ondra", "28", "1", "28.0", "-"],
+           ["Kebab 3am", "Tom", "33", "6", "5.5", "no"], ["Train", "Klara", "54", "6", "9.0", "no"],
+           ["TOTAL", "", "2420", "", "", ""]]
+ },
+ "seq": [
+  {"kind": "crushed", "dur": 1.6, "sender": "bro", "top": "Bro after the trip: \"just pay me back, it's all in the photo\" 😭🥀"},
+  {"kind": "emoji", "dur": 0.8, "sfx": "boom", "char": "😐"},
+  {"kind": "paper", "dur": 1.0, "sfx": "gasp"},
+  {"kind": "emoji", "dur": 0.8, "sfx": "scream", "char": "💀", "top": "Send this to the group chat 🥀🥀🥀"},
+  {"kind": "screen", "dur": 1.0, "sfx": "scratch"},
+  {"kind": "emoji", "dur": 0.9, "sfx": "laugh", "char": "🤨", "label": "???", "label_y": 1330},
+  {"kind": "end", "dur": 1.9}
+ ]
+}
