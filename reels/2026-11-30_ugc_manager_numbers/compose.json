@@ -1,0 +1,88 @@
+{
+ "format": "vertical",
+ "scenes": [
+  {
+   "type": "video",
+   "source": "0_screen.mp4",
+   "duration": 1.6
+  },
+  {
+   "type": "video",
+   "source": "https://videos.pexels.com/video-files/4039051/4039051-hd_1920_1080_30fps.mp4",
+   "startFromSeconds": 0.5,
+   "duration": 0.8,
+   "layout": "fill"
+  },
+  {
+   "type": "video",
+   "source": "2_crushed.mp4",
+   "duration": 1.0
+  },
+  {
+   "type": "video",
+   "source": "https://videos.pexels.com/video-files/4698373/4698373-hd_1080_1920_25fps.mp4",
+   "startFromSeconds": 2.9,
+   "duration": 0.8,
+   "layout": "fill"
+  },
+  {
+   "type": "video",
+   "source": "4_paper.mp4",
+   "duration": 1.0
+  },
+  {
+   "type": "video",
+   "source": "https://videos.pexels.com/video-files/30198820/12948738_1920_1080_50fps.mp4",
+   "startFromSeconds": 0.2,
+   "duration": 0.9,
+   "layout": "fit"
+  },
+  {
+   "type": "video",
+   "source": "6_end.mp4",
+   "duration": 1.9
+  }
+ ],
+ "overlays": [
+  {
+   "kind": "image",
+   "src": "top0.png",
+   "start": 0.0,
+   "duration": 3.4,
+   "position": {
+    "x": 0,
+    "y": 0,
+    "width": 1,
+    "height": 1
+   }
+  },
+  {
+   "kind": "image",
+   "src": "top1.png",
+   "start": 3.4,
+   "duration": 4.6,
+   "position": {
+    "x": 0,
+    "y": 0,
+    "width": 1,
+    "height": 1
+   }
+  },
+  {
+   "kind": "image",
+   "src": "label5.png",
+   "start": 5.2,
+   "duration": 0.9,
+   "position": {
+    "x": 0,
+    "y": 0,
+    "width": 1,
+    "height": 1
+   }
+  }
+ ],
+ "music": {
+  "audioUrl": "mix.mp3",
+  "volume": 1
+ }
+}
