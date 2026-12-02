@@ -74,7 +74,9 @@ for v in bal.data.vertices:
 for p in bal.data.polygons: p.use_smooth = True
 bal.data.materials.append(latex)
 sub = bal.modifiers.new('sub', 'SUBSURF'); sub.levels = 0; sub.render_levels = 1
-sol = bal.modifiers.new('skin', 'SOLIDIFY'); sol.thickness = 0.00025; sol.offset = -1
+rimvg = bal.vertex_groups.new(name='rim')
+sol = bal.modifiers.new('skin', 'SOLIDIFY'); sol.thickness = 0.0012; sol.offset = -1
+sol.vertex_group = 'rim'; sol.thickness_vertex_group = 0.2
 zmin = min(v.co.z for v in bal.data.vertices)
 bpy.ops.mesh.primitive_cone_add(vertices=64, radius1=0.006, radius2=0.016, depth=0.020, location=(0, 0, zmin - 0.006))
 knot = bpy.context.object; knot.data.materials.append(latex)
@@ -102,12 +104,63 @@ phi = [math.atan2(c.dot(e2), c.dot(e1)) for c in lc]
 nrm = [c.normalized() for c in lc]
 phk = [math.atan2(c.y, c.x) for c in lc]
 knot_local = Vector((0, 0, zmin))
+knot_w = MW @ knot_local
 rnd = random.Random(7)
 CRUMPLE = []
 for _ in range(6):
     v_ = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized()
     CRUMPLE.append((v_.x, v_.y, v_.z, rnd.uniform(60, 160), rnd.uniform(0, 6.3)))
 CRACKS = [(rnd.uniform(-math.pi, math.pi), rnd.uniform(0.12, 0.32), rnd.uniform(0.04, 0.09)) for _ in range(11)]
+
+import numpy as np
+LC = np.array([tuple(c) for c in lc]); UN = LC / np.linalg.norm(LC, axis=1)[:, None]
+PD = np.array(tuple(pdir)); E1 = np.array(tuple(e1)); E2 = np.array(tuple(e2))
+TH = np.arccos(np.clip(UN @ PD, -1, 1))
+KD = np.array((0.0, 0.0, -1.0)); THK = np.arccos(np.clip(UN @ KD, -1, 1))
+KNOT = np.array(tuple(knot_local))
+def sinus_field(P, n, fmin, fmax, seed):
+    r = np.random.default_rng(seed); out = np.zeros(len(P))
+    for _ in range(n):
+        d = r.normal(size=3); d /= np.linalg.norm(d)
+        out += np.sin(P @ d * r.uniform(fmin, fmax) + r.uniform(0, 6.3))
+    return out / np.sqrt(n)
+JAG = sinus_field(LC, 7, 150, 420, 11)      # ragged tear edge
+CRU = sinus_field(LC, 9, 250, 700, 12)      # crumple folds in the relaxed latex
+FINE = sinus_field(LC, 7, 900, 1700, 13)    # fine ripples
+_r = np.random.default_rng(5)
+CRK = []
+for base in np.array([0.35, 1.95, 3.30, 4.75]) + _r.normal(0, 0.15, 4):
+    th = np.linspace(0, 2.75, 90)
+    ph = base + 0.16 * np.sin(3.1 * th + _r.uniform(0, 6)) + 0.07 * np.sin(8.7 * th + _r.uniform(0, 6)) + np.cumsum(_r.normal(0, 0.03, len(th)))
+    pts = np.cos(th)[:, None] * PD + np.sin(th)[:, None] * (np.cos(ph)[:, None] * E1 + np.sin(ph)[:, None] * E2)
+    bad = np.arccos(np.clip(pts @ KD, -1, 1)) < 0.62          # cracks stop short of the knot
+    last = int(np.argmax(bad)) if bad.any() else len(th)
+    CRK.append((th[:last], pts[:last]))
+V_C, V_R, V_H, RB = 0.30, 0.034, 0.04, 0.09   # crack speed, peel speed (rad/frame), hole growth, rim band
+
+def tear(jr):
+    t = jr + 0.6
+    dopen = TH - V_H * t
+    for th, pts in CRK:
+        n = int(np.searchsorted(th, V_C * t))
+        if n < 1: continue
+        dots = UN @ pts[:n].T
+        m = np.argmax(dots, axis=1)
+        delta = np.arccos(np.clip(dots[np.arange(len(UN)), m], -1, 1))
+        w = V_R * np.maximum(0.0, t - th[m] / V_C)
+        dopen = np.minimum(dopen, delta - w + 0.014 * JAG * np.minimum(1.0, w / 0.05))
+    margin = (0.50 + 0.06 * JAG) - THK                     # skirt around the knot never opens
+    dopen = np.where(margin > 0, np.maximum(dopen, margin), dopen)
+    dead = dopen < 0
+    f = np.clip(1 - dopen / RB, 0, 1) ** 2 * (~dead)
+    late = T.smooth((jr - 14) / 24)
+    sk = (margin > 0) * late
+    amp = 0.0026 * f + 0.0022 * f * CRU + 0.0006 * f * FINE + sk * (0.0045 * CRU + 0.0010 * FINE)
+    P = LC + UN * amp[:, None]
+    gather = 1 - 0.42 * sk
+    P = KNOT + (P - KNOT) * gather[:, None]
+    wgt = np.maximum(f, 0.7 * sk)
+    return P, wgt, dead
 
 def dphi(a, b):
     d = (a - b + math.pi) % (2 * math.pi) - math.pi; return d
@@ -129,31 +182,14 @@ def skin(k):
                 v.co = lc[i] - nrm[i] * dep * f
     else:
         jr = j - T.DENT
-        th = math.pi * 0.72 * min(1.0, (jr + 0.7) / 22) ** 1.1
-        prog = T.smooth((jr - 3) / 26)
-        shrink = 1 - 0.36 * T.smooth((jr - 5) / 32) ** 1.2
-        sub.render_levels = 1 if jr < 8 else 0
-        dead = set()
+        P, wgt, dead = tear(jr)
+        dl = bm.verts.layers.deform.verify()
         for i, v in enumerate(bm.verts):
-            ph = phi[i]
-            rag = 1 + 0.10 * math.sin(3 * ph + 1.3) + 0.06 * math.sin(7 * ph + 0.4) + 0.03 * math.sin(13 * ph + 2.1)
-            for cp, cl, cw in CRACKS:
-                rag += cl * math.exp(-(dphi(ph, cp) / cw) ** 2)
-            d = theta[i] - th * rag
-            if d < 0: dead.add(i); continue
-            c = lc[i].copy()
-            w = max(0.0, 1 - d / 0.40) ** 2 * min(1.0, th / 0.25)
-            c += nrm[i] * (0.006 * w) - pdir * (0.005 * w)                       # rim rolls out and back
-            pk = phk[i]
-            x, y, z = lc[i]
-            wr = 0.35 * math.sin(19 * pk + 3 * math.sin(5 * pk + 1.0) + 2.5 * theta[i])
-            for (ax, ay, az_, fq, ph0) in CRUMPLE:
-                wr += math.sin((ax * x + ay * y + az_ * z) * fq + ph0) * 0.32
-            c += nrm[i] * (0.0042 * prog * wr * min(1.0, d / 0.25))
-            c = knot_local + (c - knot_local) * shrink
-            v.co = c
-        bmesh.ops.delete(bm, geom=[f for f in bm.faces if any(v.index in dead for v in f.verts)], context='FACES')
+            v.co = P[i]
+            v[dl][0] = float(wgt[i])
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if any(dead[v.index] for v in f.verts)], context='FACES')
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+        sub.render_levels = 1 if jr < 9 else 0
     bm.to_mesh(bal.data); bm.free(); skin.state = 'edited'
     for p in bal.data.polygons: p.use_smooth = True
 
@@ -249,7 +285,10 @@ def state(k):
     top = Vector(TOP)
     tip = top + Vector((0, 0, g))
     mid = top + Vector((0, 0, max(g, 0.0) / 2 - T.aim_drop(k)))
-    aim = mid.lerp(centre_w + Vector((0.01, 0, 0.04)), p ** 2.5)
+    jr_ = k - T.KP - T.DENT
+    qk = T.smooth((jr_ - 10) / 24) if jr_ > 10 else 0.0
+    target = (centre_w + Vector((0.01, 0, 0.03))).lerp(knot_w + Vector((0, 0, 0.02)), 0.6 * qk)
+    aim = mid.lerp(target, p ** 2.5)
     if k <= T.KF:
         u = k / T.KF
         lens = 50 + 50 * sm(u); az = -16 + 10 * sm(u); el = 5.5 + 3.5 * sm(u)
@@ -257,7 +296,7 @@ def state(k):
         c = min(1.0, (k - T.KF) / (T.KP - T.KF))
         lens = 100; az = -6 + 4 * c; el = 9 + 1.2 * c
     else:
-        lens = 100 - 50 * p; az = -2 - 9 * p; el = 10.2 + 16 * p
+        lens = 100 - 45 * p; az = -2 - 10 * p; el = 10.2 + 18 * p ** 0.7
     H = T.frame_h(k)
     d = H * lens / 36
     a, e = math.radians(az), math.radians(el)

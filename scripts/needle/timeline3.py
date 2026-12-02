@@ -59,7 +59,7 @@ def S_px(u):
 
 H_KF = gap(KF) * 1920 / S_px(1.0)
 H_HOLD_END = 0.0092
-H_WIDE = 0.30
+H_WIDE = 0.34
 
 H_START = 0.62              # establishing frame: whole balloon + needle
 K_EST = 66                  # frames to settle from the establishing frame into gap-centred framing
@@ -82,17 +82,19 @@ def frame_h(k):
         return math.exp(lnh)
     if k < KP + DENT:
         return H_HOLD_END
-    j = k - KP - DENT
-    p = 1 - (1 - min(1.0, j / 16)) ** 3
+    p = pull(k)
     h = math.exp(math.log(H_HOLD_END) + (math.log(H_WIDE) - math.log(H_HOLD_END)) * p)
-    if j > 16: h *= 1 + 0.12 * smooth((j - 16) / 34)
+    jr = k - KP - DENT
+    if jr > 12: h *= 1 - 0.20 * smooth((jr - 12) / 30)
     return h
 
 def pull(k):
-    """0 -> 1 camera pull-back progress after rupture."""
+    """0 -> 1 camera whip-out after rupture: 2 frames of macro on the tear, then a fast ease-out pull."""
     if k < KP + DENT: return 0.0
-    j = k - KP - DENT
-    return 1 - (1 - min(1.0, j / 16)) ** 3
+    jr = k - KP - DENT
+    if jr < 1: return 0.0
+    x = min(1.0, (jr - 1) / 11)
+    return 1 - (1 - x) ** 2.2
 
 def is_hold(k):
     return KF < k < KP - DROP - 2
