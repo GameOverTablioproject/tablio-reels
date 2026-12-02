@@ -8,7 +8,7 @@ ffmpeg -hide_banner -i vo.wav -af silencedetect=noise=-40dB:d=0.08 -f null - 2> 
 python3 - <<'PY'
 import re, json, numpy as np, soundfile as sf, pyloudnorm as pyln
 SR = 48000
-VO_A, VO_B, B_WORD = 7.15, 23.4667 + 0.35, 14.52
+VO_A, VO_B, B_WORD = 7.15, 23.4667 + 0.35, 14.31     # B_WORD: real onset of "Comment" in the take (scribe said 14.52)
 vo, _ = sf.read('vo.wav'); fx, _ = sf.read('fx.wav')
 txt = open('sil.txt').read()
 st = [float(x) for x in re.findall(r'silence_start: ([\d.]+)', txt)]
@@ -32,7 +32,7 @@ lf_fall = meter.integrated_loudness(fx[:int(7.0 * SR)])
 g_fx = min(g_fx, 10 ** ((-17.0 - lf_fall) / 20))          # but the voiceless opening stays a touch under the voice
 mix = vo_track + fx * g_fx
 L = meter.integrated_loudness(mix)
-mix *= 10 ** ((-13.4 - L) / 20)
+mix *= 10 ** ((-12.9 - L) / 20)
 sf.write('mix.wav', mix, SR, subtype='FLOAT')
 print(json.dumps({'split': round(split, 3), 'vo_lufs_raw': round(lv, 1), 'fx_hold_lufs': round(lf_hold, 1), 'g_fx_db': round(20 * np.log10(g_fx), 1), 'fx_fall_lufs': round(lf_fall, 1),
                   'fall_lufs': round(meter.integrated_loudness(mix[:int(7 * SR)]), 1), 'hold_lufs': round(meter.integrated_loudness(mix[hold]), 1),
