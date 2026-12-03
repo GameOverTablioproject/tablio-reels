@@ -1,0 +1,523 @@
+[
+ {
+  "id": "hammer_glass",
+  "accent": "#7DD3E8",
+  "sound": "glass",
+  "seed": 3,
+  "impactor": {
+   "kind": "hammer",
+   "grip": [
+    0.45,
+    0.03,
+    0.03
+   ],
+   "tilt": [
+    0,
+    4,
+    25
+   ],
+   "foot": 0.016
+  },
+  "target": {
+   "shape": "rect",
+   "w": 0.3,
+   "d": 0.22,
+   "t": 0.004,
+   "z0": 0.06,
+   "mat": "glass",
+   "col": [
+    0.8,
+    0.94,
+    0.88
+   ],
+   "supports": {
+    "x": 0.13,
+    "w": 0.04,
+    "d": 0.26
+   },
+   "frac": {
+    "type": "radial",
+    "r1": 0.004,
+    "q": 1.32,
+    "rays": 11,
+    "extra": 12,
+    "speed": 1.6,
+    "up": 0.5,
+    "spin": 30,
+    "r0": 0.06,
+    "crack": 0.4
+   }
+  },
+  "cam": {
+   "el_wide": 20,
+   "el_macro": 5,
+   "el_pop": 30
+  },
+  "hold": {
+   "h_kf": 0.07,
+   "h_end": 0.055
+  },
+  "counter_y": 600
+ },
+ {
+  "id": "ball_plate",
+  "accent": "#D6E4FF",
+  "sound": "ceramic",
+  "seed": 5,
+  "impactor": {
+   "kind": "steel_ball",
+   "r": 0.03,
+   "foot": 0.012
+  },
+  "target": {
+   "shape": "disk",
+   "r": 0.13,
+   "t": 0.012,
+   "mat": "ceramic",
+   "col": [
+    0.93,
+    0.92,
+    0.89
+   ],
+   "frac": {
+    "type": "uniform",
+    "n": 22,
+    "bias": 1.6,
+    "speed": 0.9,
+    "up": 0.4,
+    "spin": 15,
+    "r0": 0.05,
+    "crack": 0.5
+   },
+   "col2": [
+    0.015,
+    0.06,
+    0.3
+   ]
+  },
+  "cam": {
+   "el_wide": 26,
+   "el_macro": 5,
+   "el_pop": 34
+  },
+  "hold": {
+   "h_kf": 0.06,
+   "h_end": 0.048
+  },
+  "counter_y": 600,
+  "exposure": -0.9,
+  "outline": true
+ },
+ {
+  "id": "bowling_ice",
+  "accent": "#A97CF8",
+  "sound": "ice",
+  "seed": 7,
+  "impactor": {
+   "kind": "bowling",
+   "r": 0.108,
+   "col": [
+    0.3,
+    0.05,
+    0.7
+   ],
+   "foot": 0.03
+  },
+  "target": {
+   "shape": "rect",
+   "w": 0.34,
+   "d": 0.26,
+   "t": 0.03,
+   "z0": 0.07,
+   "mat": "ice",
+   "col": [
+    0.86,
+    0.95,
+    1.0
+   ],
+   "supports": {
+    "x": 0.15,
+    "w": 0.05,
+    "d": 0.3
+   },
+   "frac": {
+    "type": "radial",
+    "r1": 0.008,
+    "q": 1.4,
+    "rays": 9,
+    "extra": 14,
+    "speed": 1.8,
+    "up": 0.5,
+    "spin": 20,
+    "r0": 0.08,
+    "crack": 0.35
+   }
+  },
+  "cam": {
+   "el_wide": 16,
+   "el_macro": 5,
+   "el_pop": 26
+  },
+  "hold": {
+   "h_kf": 0.11,
+   "h_end": 0.09
+  },
+  "counter_y": 600
+ },
+ {
+  "id": "golf_mirror",
+  "accent": "#E0B35A",
+  "sound": "glass_small",
+  "seed": 9,
+  "impactor": {
+   "kind": "golf",
+   "r": 0.0214,
+   "foot": 0.008
+  },
+  "target": {
+   "shape": "rect",
+   "w": 0.24,
+   "d": 0.18,
+   "t": 0.005,
+   "mat": "mirror",
+   "frame": {
+    "w": 0.018,
+    "col": [
+     0.72,
+     0.5,
+     0.2
+    ]
+   },
+   "frac": {
+    "type": "radial",
+    "r1": 0.003,
+    "q": 1.3,
+    "rays": 12,
+    "extra": 8,
+    "speed": 0.25,
+    "up": 0.25,
+    "spin": 6,
+    "r0": 0.03,
+    "crack": 0.5
+   }
+  },
+  "cam": {
+   "el_wide": 24,
+   "el_macro": 5,
+   "el_pop": 36
+  },
+  "hold": {
+   "h_kf": 0.065,
+   "h_end": 0.052
+  },
+  "counter_y": 600,
+  "exposure": -1.0
+ },
+ {
+  "id": "brick_chocolate",
+  "accent": "#E07A45",
+  "sound": "snap",
+  "seed": 11,
+  "impactor": {
+   "kind": "brick",
+   "tilt": [
+    18,
+    12,
+    30
+   ],
+   "foot": 0.012
+  },
+  "target": {
+   "shape": "rect",
+   "w": 0.168,
+   "d": 0.084,
+   "t": 0.011,
+   "mat": "chocolate",
+   "frac": {
+    "type": "grid",
+    "nx": 8,
+    "ny": 4,
+    "speed": 0.5,
+    "up": 0.5,
+    "spin": 12,
+    "r0": 0.04,
+    "crack": 0.5
+   }
+  },
+  "cam": {
+   "el_wide": 24,
+   "el_macro": 6,
+   "el_pop": 32,
+   "az_wide": -24
+  },
+  "hold": {
+   "h_kf": 0.06,
+   "h_end": 0.048
+  },
+  "counter_y": 600,
+  "exposure": -1.0
+ },
+ {
+  "id": "mallet_cookie",
+  "accent": "#E8A93C",
+  "sound": "crunch",
+  "seed": 13,
+  "impactor": {
+   "kind": "mallet",
+   "tilt": [
+    0,
+    0,
+    25
+   ],
+   "foot": 0.025
+  },
+  "target": {
+   "shape": "disk",
+   "r": 0.085,
+   "t": 0.014,
+   "mat": "cookie",
+   "frac": {
+    "type": "uniform",
+    "n": 26,
+    "bias": 1.4,
+    "speed": 0.8,
+    "up": 0.9,
+    "spin": 25,
+    "r0": 0.04,
+    "crack": 0.3
+   }
+  },
+  "cam": {
+   "el_wide": 26,
+   "el_macro": 6,
+   "el_pop": 34
+  },
+  "hold": {
+   "h_kf": 0.06,
+   "h_end": 0.048
+  },
+  "counter_y": 600,
+  "exposure": -1.25
+ },
+ {
+  "id": "axe_log",
+  "accent": "#E5484D",
+  "sound": "wood",
+  "seed": 15,
+  "impactor": {
+   "kind": "axe",
+   "col": [
+    0.42,
+    0.02,
+    0.015
+   ],
+   "tilt": [
+    0,
+    0,
+    20
+   ],
+   "foot": 0.0,
+   "topple": [
+    0,
+    62,
+    0
+   ]
+  },
+  "target": {
+   "shape": "disk",
+   "r": 0.085,
+   "t": 0.3,
+   "mat": "log",
+   "col": [
+    0.62,
+    0.42,
+    0.24
+   ],
+   "frac": {
+    "type": "split",
+    "splinters": 4,
+    "speed": 0.5,
+    "up": 0.0,
+    "spin": 6,
+    "r0": 0.05,
+    "crack": 1.0
+   }
+  },
+  "cam": {
+   "el_wide": 15,
+   "el_macro": 5,
+   "el_pop": 18,
+   "wide_target": [
+    0,
+    0,
+    0.2
+   ]
+  },
+  "hold": {
+   "h_kf": 0.09,
+   "h_end": 0.072
+  },
+  "counter_y": 600,
+  "exposure": -1.15
+ },
+ {
+  "id": "hammer_phone",
+  "accent": "#5B8CFF",
+  "sound": "glass_small",
+  "seed": 17,
+  "impactor": {
+   "kind": "hammer",
+   "grip": [
+    0.02,
+    0.02,
+    0.02
+   ],
+   "tilt": [
+    0,
+    3,
+    -55
+   ],
+   "foot": 0.012
+  },
+  "target": {
+   "shape": "rect",
+   "w": 0.074,
+   "d": 0.155,
+   "t": 0.0008,
+   "z0": 0.0083,
+   "mat": "glass",
+   "col": [
+    0.95,
+    0.97,
+    1.0
+   ],
+   "body": {
+    "screen": [
+     0.22,
+     0.34,
+     1.0
+    ]
+   },
+   "frac": {
+    "type": "radial",
+    "r1": 0.0015,
+    "q": 1.28,
+    "rays": 10,
+    "extra": 6,
+    "speed": 0.08,
+    "up": 0.15,
+    "spin": 3,
+    "r0": 0.02,
+    "crack": 0.6
+   }
+  },
+  "cam": {
+   "el_wide": 26,
+   "el_macro": 6,
+   "el_pop": 34
+  },
+  "hold": {
+   "h_kf": 0.06,
+   "h_end": 0.048
+  },
+  "counter_y": 600
+ },
+ {
+  "id": "dumbbell_tile",
+  "accent": "#E2725B",
+  "sound": "tile",
+  "seed": 19,
+  "impactor": {
+   "kind": "dumbbell",
+   "tilt": [
+    0,
+    6,
+    20
+   ],
+   "foot": 0.03
+  },
+  "target": {
+   "shape": "rect",
+   "w": 0.2,
+   "d": 0.2,
+   "t": 0.012,
+   "mat": "terracotta",
+   "frac": {
+    "type": "uniform",
+    "n": 16,
+    "bias": 1.2,
+    "speed": 0.7,
+    "up": 0.5,
+    "spin": 12,
+    "r0": 0.06,
+    "crack": 0.4
+   }
+  },
+  "cam": {
+   "el_wide": 24,
+   "el_macro": 5,
+   "el_pop": 32
+  },
+  "hold": {
+   "h_kf": 0.1,
+   "h_end": 0.08
+  },
+  "counter_y": 600
+ },
+ {
+  "id": "marble_sugarglass",
+  "accent": "#F5A524",
+  "sound": "glass",
+  "seed": 21,
+  "impactor": {
+   "kind": "marble",
+   "r": 0.0125,
+   "col": [
+    0.85,
+    0.08,
+    0.06
+   ],
+   "foot": 0.006
+  },
+  "target": {
+   "shape": "rect",
+   "w": 0.26,
+   "d": 0.2,
+   "t": 0.005,
+   "z0": 0.055,
+   "mat": "sugar",
+   "col": [
+    1.0,
+    0.62,
+    0.18
+   ],
+   "supports": {
+    "x": 0.11,
+    "w": 0.04,
+    "d": 0.24
+   },
+   "frac": {
+    "type": "radial",
+    "r1": 0.003,
+    "q": 1.33,
+    "rays": 10,
+    "extra": 10,
+    "speed": 1.3,
+    "up": 0.5,
+    "spin": 30,
+    "r0": 0.05,
+    "crack": 0.4
+   }
+  },
+  "cam": {
+   "el_wide": 20,
+   "el_macro": 5,
+   "el_pop": 30
+  },
+  "hold": {
+   "h_kf": 0.035,
+   "h_end": 0.028
+  },
+  "counter_y": 600
+ }
+]
