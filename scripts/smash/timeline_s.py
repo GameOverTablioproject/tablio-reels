@@ -38,29 +38,35 @@ def counter(k):
     return max(1, math.ceil(N(k) - 1e-9))
 
 def phys_t(j):
-    """physical seconds after contact for display frame j: 0.16 ms/frame, then the slow motion ramps out."""
-    return 0.00016 * j + 0.26 * smooth((j - 8) / 42) ** 2
+    """physical seconds after contact for display frame j: slow motion first, then it ramps out."""
+    return POP_DT * j + POP_RAMP * smooth((j - 8) / 42) ** 2
 
 def gap(k):
     if k < KP:
         s = N(k) / HS_FPS
-        return VC * s - 0.5 * G * s * s
+        return V * s if MODE == 'bullet' else VC * s - 0.5 * G * s * s
     return 0.0
 
 def S_px(u):
-    return 300 + 750 * (1 - smooth(u))
+    return S_MIN + (S_MAX - S_MIN) * (1 - smooth(u))
 
 H_KF = 0.05          # per reel: frame height when the counter freezes (whole contact zone readable)
 H_HOLD_END = 0.04    # per reel: slow push-in during the promo
+MODE = 'fall'; V = 0.0; POP_DT, POP_RAMP = 0.00016, 0.26; S_MAX, S_MIN = 1050, 300
 def configure(c):
-    global H_KF, H_HOLD_END
+    global H_KF, H_HOLD_END, MODE, HS_FPS, N0, V, KP, NF, VO_A, POP_DT, POP_RAMP, S_MAX, S_MIN, H_START, H_WIDE
     H_KF, H_HOLD_END = c['hold']['h_kf'], c['hold']['h_end']
+    MODE = c.get('motion', 'fall')
+    KP = c.get('kp', KP); NF = KP + NP; VO_A = c.get('vo_a', VO_A)
+    if MODE == 'bullet':
+        b = c['bullet']; HS_FPS, N0, V = b['hs_fps'], b['n0'], b['v']
+        POP_DT, POP_RAMP = b['pop_dt'], b['pop_ramp']; S_MAX, S_MIN = 760, 300; H_START = b.get('h_start', 0.55); H_WIDE = b.get('h_wide', 0.5)
 H_START = 0.62
 K_EST = 66
 H_WIDE = 0.36
 
 def aim_drop(k):
-    return 0.07 * (1 - smooth(k / K_EST)) if k < K_EST else 0.0
+    return 0.07 * (1 - smooth(k / K_EST)) if (k < K_EST and MODE == 'fall') else 0.0
 
 def pull(k):
     if k < KP + 1: return 0.0

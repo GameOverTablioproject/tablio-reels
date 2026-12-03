@@ -17,17 +17,23 @@ W, H, FPS = 1080, 1920, T.FPS
 ACC = tuple(int(C['accent'][i:i + 2], 16) for i in (1, 3, 5))
 
 # ---------------------------------------------------------------- universal voiceover timing
-VJ = json.load(open(os.path.join(HERE, 'vo_universal.json'))); OFFS = VJ['offs']
-SCRIBE = [0.0, 0.24, 0.4, 0.8, 1.28, 3.28, 3.44, 3.6, 3.68, 3.92, 4.52, 4.64, 4.88, 5.08, 5.4, 5.68,
-          6.48, 7.16, 7.44, 7.88, 8.08, 8.88, 9.56, 9.76, 10.4, 10.72, 11.12, 11.36, 12.23]
-SEGOF = [0] * 5 + [1] * 11 + [2] * 12 + [3]
-WT = [T.VO_A + s + OFFS[g] for s, g in zip(SCRIBE, SEGOF)]          # global word starts (29 words)
+VOC = C.get('vo')
 END_START = T.NF / FPS
 VO_B = END_START + 0.33
-LINES = [(0, "You just spent 7 seconds.".split(), {3, 4}, 78),
-         (5, "Give us a few more, and we'll give you hours back.".split(), {9, 10}, 74),
-         (16, "Tablio turns tables from PDFs, screenshots and photos into clean Excel sheets.".split(), {0, 9, 10, 11}, 70),
-         (28, ["Now..."], {0}, 120)]
+if VOC:
+    VW = VOC['words']; NA = VOC['n_a']
+    WT = [T.VO_A + w[1] for w in VW[:NA]]
+    LINES = [tuple(l[:1]) + (l[1].split(), set(l[2]), l[3]) for l in VOC['lines']]
+else:
+    VJ = json.load(open(os.path.join(HERE, 'vo_universal.json'))); OFFS = VJ['offs']
+    SCRIBE = [0.0, 0.24, 0.4, 0.8, 1.28, 3.28, 3.44, 3.6, 3.68, 3.92, 4.52, 4.64, 4.88, 5.08, 5.4, 5.68,
+              6.48, 7.16, 7.44, 7.88, 8.08, 8.88, 9.56, 9.76, 10.4, 10.72, 11.12, 11.36, 12.23]
+    SEGOF = [0] * 5 + [1] * 11 + [2] * 12 + [3]
+    WT = [T.VO_A + s + OFFS[g] for s, g in zip(SCRIBE, SEGOF)]
+    LINES = [(0, "You just spent 7 seconds.".split(), {3, 4}, 78),
+             (5, "Give us a few more, and we'll give you hours back.".split(), {9, 10}, 74),
+             (16, "Tablio turns tables from PDFs, screenshots and photos into clean Excel sheets.".split(), {0, 9, 10, 11}, 70),
+             (28, ["Now..."], {0}, 120)]
 LWIN = []
 for li, (w0, words, acc, fs) in enumerate(LINES):
     s = WT[w0] - 0.06
@@ -60,6 +66,68 @@ def _grain(seed):
 GRAIN = [_grain(s) for s in range(10)]
 def finish(im, k):
     return Image.fromarray(np.clip(np.asarray(im).astype(np.float32) * VIG + GRAIN[k % 10], 0, 255).astype(np.uint8))
+
+
+BPC_ = C.get('blueprint')
+if BPC_:
+    BPD = BPC_['dir']; BRF = sorted(int(os.path.basename(p)[1:5]) for p in glob.glob(os.path.join(BPD, 'k*.png')))
+    TI0, TI1, TO0, TO1 = BPC_['t']
+    NZ = gaussian_filter(np.random.default_rng(4).random((H // 4, W // 4)), 2.2); NZ = (NZ - NZ.min()) / (NZ.max() - NZ.min())
+    NZ = np.asarray(Image.fromarray((NZ * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC), dtype=np.float32) / 255
+    SWEEP = 0.86 * (np.arange(W, dtype=np.float32)[None, :] / W) + 0.14 * NZ          # scan sweep, ragged edge
+    GRID = Image.new('RGBA', (W, H), (0, 0, 0, 0)); gd = ImageDraw.Draw(GRID)
+    for x in range(0, W, 54):
+        for y in range(0, H, 6): gd.point((x, y), fill=(255, 255, 255, 34 if x % 270 else 70))
+    for y in range(0, H, 54):
+        for x in range(0, W, 6): gd.point((x, y), fill=(255, 255, 255, 34 if y % 270 else 70))
+    LF = tm.inter(28, 'Bold'); LFS = tm.inter(24, 'Medium')
+def bp_weight(t):
+    if not BPC_: return 0.0
+    if t < TI0 or t > TO1: return 0.0
+    if t < TI1: return (t - TI0) / (TI1 - TI0)
+    if t > TO0: return 1 - (t - TO0) / (TO1 - TO0)
+    return 1.0
+def bp_lines(k):
+    kk = min(max(k, BRF[0]), BRF[-1])
+    lo = max([x for x in BRF if x <= kk]); hi = min([x for x in BRF if x >= kk])
+    A = Image.open(os.path.join(BPD, f'k{lo:04d}.png')).convert('RGBA')
+    if hi != lo:
+        hk = T.frame_h(kk); A, _ = zoomed(A, T.frame_h(lo) / hk)
+    return A.resize((W, H), Image.LANCZOS)
+def blueprint(k):
+    ln = bp_lines(k); al = np.asarray(ln.getchannel('A'))
+    img = Image.new('RGBA', (W, H), (22, 23, 25, 255)); img.alpha_composite(GRID)
+    band = al[700:1220]; cols = np.where(band.max(axis=0) > 60)[0]
+    tip_x = int(cols.max()) if len(cols) else W // 2 - 80
+    rows = np.where(band[:, max(0, tip_x - 3):tip_x + 1].max(axis=1) > 60)[0]
+    tip_y = 700 + int(rows.mean()) if len(rows) else H // 2
+    cx_, cy_ = 2 * (W // 2) - tip_x, 2 * (H // 2) - tip_y           # contact point mirrors the tip about the frame centre
+    refl = ln.transpose(Image.FLIP_LEFT_RIGHT); sh = 2 * cx_ - (W - 1)
+    R2 = Image.new('RGBA', (W, H), (0, 0, 0, 0)); R2.paste(refl, (sh, 0)); R2.putalpha(R2.getchannel('A').point(lambda v: int(v * 0.42)))
+    img.alpha_composite(R2); img.alpha_composite(ln)
+    d = ImageDraw.Draw(img)
+    for y in range(0, H, 14): d.line([(cx_, y), (cx_, y + 7)], fill=(255, 255, 255, 200), width=2)       # glass surface
+    for x in range(0, W, 40): d.line([(x, tip_y), (x + 18, tip_y)], fill=ACC + (150,), width=1); d.point((x + 28, tip_y), fill=ACC + (150,))
+    ya = tip_y + 120
+    d.line([(tip_x, ya), (cx_, ya)], fill=ACC + (255,), width=2)
+    for xx in (tip_x, cx_): d.line([(xx, ya - 16), (xx, ya + 16)], fill=ACC + (255,), width=2)
+    d.text(((tip_x + cx_) / 2, ya + 34), f"{T.gap(k) * 1000:.2f} mm", font=LF, fill=ACC + (255,), anchor='mm')
+    for i, txt in enumerate(BPC_['labels']):
+        d.text((70, 1500 + i * 40), txt, font=LFS if i else LF, fill=(ACC if i == 0 else (205, 208, 212)) + (255,), anchor='lm')
+    d.rectangle([54, 1468, W - 54, 1500 + 40 * len(BPC_['labels'])], outline=(255, 255, 255, 90), width=1)
+    return img
+def dissolve(fr, k):
+    w = bp_weight(k / FPS)
+    if w <= 0: return fr
+    bp = blueprint(k)
+    if w >= 1: return bp
+    t_ = k / FPS; F = SWEEP if t_ < (TI1 + TO0) / 2 else 1 - SWEEP + 0.14 * NZ * 0     # in: left->right, out: right->left
+    thr = w * 1.12 - 0.06
+    m = np.clip((thr - F) / 0.025, 0, 1); edge = np.clip(1 - np.abs(thr - F) / 0.012, 0, 1) ** 2
+    a = np.asarray(fr).astype(np.float32); b = np.asarray(bp).astype(np.float32)
+    out = a * (1 - m[..., None]) + b * m[..., None]
+    out[..., :3] += edge[..., None] * np.array(ACC, dtype=np.float32) * 0.9
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
 
 # ---------------------------------------------------------------- counter (fixed, above the contact zone)
 DIG = tm.mont(150, 800); DW = max(DIG.getlength(str(d)) for d in range(10)); LAB = tm.inter(27, 'Bold'); CY = C.get('counter_y', 600)
@@ -126,6 +194,15 @@ def caption(t):
     return None
 
 # ---------------------------------------------------------------- video
+if '--only' in a:
+    for k in map(int, a[a.index('--only') + 1].split(',')):
+        fr = dissolve(finish(base(k), k).convert('RGBA'), k)
+        g_ = np.asarray(fr.convert('L').resize((108, 192)), dtype=np.float32) / 255
+        BRIGHT['t'] = g_[24:48, 10:98].mean() > 0.62 or C.get('outline', False); BRIGHT['c'] = g_[52:72, 30:78].mean() > 0.62 or C.get('outline', False)
+        for lay in (counter_layer(k), caption(k / FPS)):
+            if lay: fr.alpha_composite(lay)
+        fr.convert('RGB').save(f'{stills}/only_{k:04d}.png')
+    sys.exit()
 tmp = tempfile.mkdtemp(prefix='smash_'); vid = f'{tmp}/v.mp4'
 ff = subprocess.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-',
                        '-c:v', 'libx264', '-preset', 'slow', '-crf', '19', '-maxrate', '16M', '-bufsize', '32M', '-pix_fmt', 'yuv420p', vid], stdin=subprocess.PIPE)
@@ -135,6 +212,7 @@ for k in range(T.NF):
     fr = finish(base(k), k).convert('RGBA')
     g_ = np.asarray(fr.convert('L').resize((108, 192)), dtype=np.float32) / 255
     BRIGHT['t'] = g_[24:48, 10:98].mean() > 0.62 or C.get('outline', False); BRIGHT['c'] = g_[52:72, 30:78].mean() > 0.62 or C.get('outline', False)
+    fr = dissolve(fr, k)
     if T.KP <= k < T.KP + 2: fr = Image.blend(fr, Image.new('RGBA', (W, H), (255, 255, 255, 255)), 0.13 if k == T.KP else 0.05)
     for lay in (counter_layer(k), caption(k / FPS)):
         if lay: fr.alpha_composite(lay)
@@ -184,7 +262,7 @@ add(hits, tf, (np.sin(2 * np.pi * 2900 * x) + np.sin(2 * np.pi * 3047 * x)) * np
 hold = (tt >= tf) & (tt < tc - 0.12); hfade = np.clip((tt - tf) / 0.8, 0, 1)
 air = au.bp(rng.uniform(-1, 1, n), 250, 900) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.23 * tt))
 bed += (np.sin(2 * np.pi * 36 * tt) * 0.16 + au.norm(air, 0.10)) * hold * hfade
-t_now = WT[28]; t_cut = tc - 0.07; rp = np.clip((tt - t_now) / (t_cut - t_now), 0, 1); rw = (tt >= t_now) & (tt < t_cut)
+t_now = (T.VO_A + VOC['riser_from']) if VOC else WT[28]; t_cut = tc - 0.07; rp = np.clip((tt - t_now) / (t_cut - t_now), 0, 1); rw = (tt >= t_now) & (tt < t_cut)
 bed += (au.bp(rng.uniform(-1, 1, n), 500, 6000) * rp ** 2.2 * 0.5 + np.sin(2 * np.pi * np.cumsum(90 + 330 * rp ** 1.6) / SR) * rp ** 1.5 * 0.35) * rw * 0.75
 # impact: thud + crack + material debris (tinkles / crunch / snap / wood)
 SND = {'glass': dict(thud=60, crack=1.0, tink=(70, 2500, 9000, 0.05), crunch=0.0), 'glass_small': dict(thud=70, crack=0.9, tink=(26, 3000, 9500, 0.03), crunch=0.0),
@@ -214,16 +292,37 @@ e, x = env(int(1.2 * SR), 0.5, 0.03); add(hits, tc + 0.02, au.norm(au.bp(rng.uni
 rp2 = np.clip((tt - tc - 0.2) / 1.4, 0, 1) * np.clip((dur - 0.3 - tt) / 1.2, 0, 1)
 bed += au.lp(sum(np.sin(2 * np.pi * f * tt + i) for i, f in enumerate((130.81, 164.81, 196.0, 261.63, 329.63))), 1800) * rp2 * (tt >= tc + 0.2) * 0.05
 add(hits, END_START + 0.12, au.sfx_ding(), 0.38)
+if BPC_:
+    for t0, t1 in ((TI0, TI1), (TO0, TO1)):
+        mm = int((t1 - t0 + 0.4) * SR); xx3 = np.arange(mm) / SR; sw = np.zeros(mm)
+        for _ in range(60):
+            s0 = rng.integers(0, int((t1 - t0) * SR)); e3, x3 = env(int(0.06 * SR), 0.015, 0.001)
+            sw[s0:s0 + len(x3)] += np.sin(2 * np.pi * rng.uniform(2500, 7000) * x3) * e3 * rng.uniform(0.2, 0.6)
+        sw += au.bp(rng.uniform(-1, 1, mm), 1500, 9000) * np.sin(np.pi * np.clip(xx3 / (t1 - t0 + 0.4), 0, 1)) * 0.25
+        add(hits, t0, au.norm(sw), 0.30)
+    bpw = np.array([bp_weight(t) for t in np.arange(0, dur, 0.01)]); bed *= 1 - 0.85 * np.interp(tt, np.arange(0, dur, 0.01), bpw)
 gate = np.ones(n); gate[at(t_cut):at(tc)] = 0; gate[at(t_cut) - 240:at(t_cut)] = np.linspace(1, 0, 240); bed *= gate
 act = np.zeros(n)
 for t0 in WT: act[at(t0 - 0.08):at(t0 + 0.45)] = 1
-act[at(VO_B - 0.08):at(VO_B + VJ['lenB'])] = 1
+act[at(VO_B - 0.08):at(VO_B + 3.2)] = 1
 act = np.clip(np.convolve(act, np.ones(int(0.25 * SR)) / int(0.25 * SR), 'same') * 1.6, 0, 1)
 fx = bed * (1 - 0.55 * act) + hits * (1 - 0.35 * act)
 # voice + levels
-va, _ = sf.read(os.path.join(HERE, 'vo_universal_A.wav')); vb, _ = sf.read(os.path.join(HERE, 'vo_universal_B.wav'))
-meter = pyln.Meter(SR); gv = 10 ** ((-16.0 - meter.integrated_loudness(np.concatenate([va, vb]))) / 20)
-vo = np.zeros(n); add(vo, T.VO_A, va * gv); add(vo, VO_B, vb * gv)
+if VOC:
+    raw = f'{tmp}/vo.wav'; subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', VOC['file'], '-ac', '1', '-ar', str(SR), raw], check=True)
+    v_all, _ = sf.read(raw); a_end, b_beg = VW[NA - 1][2], VW[NA][1]
+    seg = v_all[int(a_end * SR):int(b_beg * SR)]
+    if len(seg) > 10:
+        e_ = uniform_filter1d(np.abs(seg), int(0.01 * SR)); split = a_end + int(np.argmin(e_)) / SR
+    else: split = (a_end + b_beg) / 2
+    va = v_all[:int(split * SR)].copy(); vb = v_all[int(split * SR):].copy()
+    f_ = int(0.01 * SR); va[-f_:] *= np.linspace(1, 0, f_); vb[:f_] *= np.linspace(0, 1, f_)
+    VO_B_AUDIO = VO_B - (b_beg - split)
+    print('vo split', round(split, 3))
+else:
+    va, _ = sf.read(os.path.join(HERE, 'vo_universal_A.wav')); vb, _ = sf.read(os.path.join(HERE, 'vo_universal_B.wav')); VO_B_AUDIO = VO_B
+meter = pyln.Meter(SR); lv_ = meter.integrated_loudness(np.concatenate([va, vb])); gv = 10 ** ((-16.0 - lv_) / 20) if np.isfinite(lv_) else 0.0
+vo = np.zeros(n); add(vo, T.VO_A, va * gv); add(vo, VO_B_AUDIO, vb * gv)
 hold_s = slice(at(T.VO_A), at(tc - 0.3))
 g_fx = min(10 ** ((-29.0 - meter.integrated_loudness(fx[hold_s])) / 20), 10 ** ((-17.0 - meter.integrated_loudness(fx[:at(tf)])) / 20))
 mix = vo + fx * g_fx

@@ -249,13 +249,18 @@ def slab(poly, name, m, z0=ZB, t=TH):
         j = (i + 1) % len(poly); bm.faces.new((bot[i], bot[j], top[j], top[i]))
     return obj_from_bm(bm, name, m)
 TM = mat(TG['mat'], TG.get('col'))
-intact = slab(OUTL, 'intact', TM)
+BUL = T.MODE == 'bullet'
+ZC = TG.get('zc', 0.19)
+WTM = (Matrix.Translation((0, 0, ZC)) @ Matrix.Rotation(math.radians(-90), 4, 'Y')) if BUL else Matrix.Identity(4)
+CP = WTM @ Vector((0, 0, ZT))                                   # contact point in world space
+BPC = bpy.data.collections.new('bp'); sc.collection.children.link(BPC)
+intact = slab(OUTL, 'intact', TM); intact.matrix_world = WTM; BPC.objects.link(intact)
 if TG['shape'] == 'disk':
     for p in intact.data.polygons: p.use_smooth = False
 cells = fracture()
 SH = []
 for i, (poly, c) in enumerate(cells):
-    o = slab(poly, f'sh{i}', TM); o.hide_render = True
+    o = slab(poly, f'sh{i}', TM); o.hide_render = True; o.matrix_world = WTM
     d = float(np.linalg.norm(c)); SH.append(dict(o=o, c=np.array([c[0], c[1], ZB + TH / 2]), d=d,
                                               v=np.array([[x, y, z] for x, y in poly for z in (ZB, ZB + TH)])))
 print('shards', len(SH))
@@ -265,6 +270,9 @@ if TG.get('supports'):
     s = TG['supports']; SUP_X = s['x']
     for sx in (-s['x'], s['x']):
         prim('cube', mat('wood', (0.55, 0.36, 0.2)), smooth=False, bevel=0.002, size=1, location=(sx, 0, ZB / 2)).scale = (s['w'], s['d'], ZB)
+if TG.get('stand'):
+    st_ = TG['stand']; b_ = prim('cube', mat('wood', (0.55, 0.36, 0.2)), smooth=False, bevel=0.002, size=1, location=(CP.x + TH / 2, 0, st_['h'] / 2))
+    b_.scale = (st_['x'], TG['d'] + 0.06, st_['h']); BPC.objects.link(b_)
 if TG.get('body'):
     bd = TG['body']; slab(OUTL, 'body', mat('alu'), z0=0, t=ZB - 0.0003)
     slab([(x * 0.94, y * 0.96) for x, y in OUTL], 'screen', mat('screen', bd['screen']), z0=ZB - 0.0003, t=0.00025)
@@ -278,7 +286,7 @@ DUST = []
 for i in range(40):
     a = R.uniform(0, 2 * math.pi); rr = 0.0075 * math.sqrt(R.random()) + 0.0006
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=R.uniform(0.000012, 0.00004) * (2.2 if i % 9 == 0 else 1),
-                                          location=(math.cos(a) * rr, math.sin(a) * rr, ZT))
+                                          location=tuple(WTM @ Vector((math.cos(a) * rr, math.sin(a) * rr, ZT))))
     dd = bpy.context.object; dd.scale = (1, R.uniform(0.4, 1), R.uniform(0.3, 0.7)); dd.data.materials.append(mat('dust')); DUST.append(dd)
 
 # ------------------------------------------------------------------ impactor (lowest point at its origin)
@@ -334,7 +342,25 @@ def impactor():
     lo = min(pts, key=lambda p: p.z)
     for o in parts: o.location -= root.matrix_world.inverted().to_3x3() @ Vector((lo.x, lo.y, lo.z))
     return root
-iroot = impactor()
+def bullet():
+    L_, R_, LN = 0.058, 0.00635, 0.026
+    prof = [(0.0, -0.00001), (0.00012, 0.0)] + [(R_ * (1 - (1 - z / LN) ** 1.7) + 0.00012 * (1 - z / LN), z) for z in np.linspace(LN / 40, LN, 40)]
+    prof += [(R_, 0.048), (R_ * 0.985, 0.0495), (R_ * 0.8, L_), (0.0, L_)]
+    bm = bmesh.new(); vs = [bm.verts.new((r, 0, z)) for r, z in prof]
+    es = [bm.edges.new((vs[i], vs[i + 1])) for i in range(len(vs) - 1)]
+    bmesh.ops.spin(bm, geom=vs + es, cent=(0, 0, 0), axis=(0, 0, 1), angle=2 * math.pi, steps=64)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-7)
+    m, nt, b = P('copper', **{'Base Color': (0.95, 0.56, 0.36, 1), 'Metallic': 1.0, 'Roughness': 0.17})
+    bump(nt, b, noise(nt, 1500, 4).outputs['Fac'], 0.000003)
+    o = obj_from_bm(bm, 'bullet', m, smooth=True); BPC.objects.link(o)
+    bpy.ops.object.empty_add(); spin = bpy.context.object; bpy.ops.object.empty_add(); root = bpy.context.object
+    o.parent = spin; spin.parent = root; root.rotation_euler = (0, math.radians(-90), 0)
+    return root, spin
+if BUL:
+    iroot, ispin = bullet()
+else:
+    iroot = impactor()
+    for o in iroot.children: BPC.objects.link(o)
 
 # ------------------------------------------------------------------ lights
 def area(loc, size, power, target, size_y=None, color=(1.0, 0.975, 0.95)):
@@ -342,11 +368,12 @@ def area(loc, size, power, target, size_y=None, color=(1.0, 0.975, 0.95)):
     Lo.data.size = size; Lo.data.energy = power; Lo.data.color = color
     if size_y: Lo.data.shape = 'RECTANGLE'; Lo.data.size_y = size_y
     Lo.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
-area((-0.85, -0.55, 1.35), 1.1, 26 * C.get('key', 1.0), (0, 0, ZT))
-area((1.1, -1.0, 0.45), 1.3, 4, (0, 0, ZT), color=(1, 1, 1))
-area((0.55, 0.95, 0.75), 0.6, 30, (0, 0, ZT + 0.05), color=(1, 1, 1))
-area((-0.30, -0.36, ZT + 0.45), 0.03, 26, (0, 0, ZT + 0.04), size_y=0.9)
-area((0.34, -0.30, ZT + 0.43), 0.025, 12, (0, 0, ZT + 0.04), size_y=0.8, color=(1, 1, 1))
+ZTL = CP.z
+area((-0.85, -0.55, 1.35), 1.1, 26 * C.get('key', 1.0), tuple(CP))
+area((1.1, -1.0, 0.45), 1.3, 4, tuple(CP), color=(1, 1, 1))
+area((0.55, 0.95, 0.75), 0.6, 30, (CP.x, CP.y, CP.z + 0.05), color=(1, 1, 1))
+area((-0.30, -0.36, ZTL + 0.45), 0.03, 26, (CP.x, CP.y, CP.z + 0.04), size_y=0.9)
+area((0.34, -0.30, ZTL + 0.43), 0.025, 12, (CP.x, CP.y, CP.z + 0.04), size_y=0.8, color=(1, 1, 1))
 
 # ------------------------------------------------------------------ motion
 rng = np.random.default_rng(C.get('seed', 1) + 7)
@@ -358,26 +385,32 @@ for s in SH:
     near = math.exp(-d / R0)
     split = FR['type'] == 'split'
     s['vh'] = rad * VS * (0.35 + 0.65 * near) * rng.uniform(0.7, 1.3) if not split else np.array([math.copysign(VS, c[0]), 0, 0])
-    s['vz'] = UP * near * rng.uniform(0.3, 1.0) - (2.0 * near if d < FOOT else 0.0)
+    s['vz'] = UP * near * rng.uniform(0.3, 1.0) - (2.0 * near if d < FOOT else 0.0) - FR.get('eject', 0.0) * near * rng.uniform(0.5, 1.2)
     s['w'] = (rng.uniform(-1, 1, 3) * SPIN * (0.4 + near)) if not split else np.array([0, math.copysign(SPIN, c[0]), 0])
     s['ta'] = d / FR.get('crack', 0.25)                    # crack front (m per frame)
     s['sup'] = SUP_X is not None and abs(c[0]) > SUP_X - TG['supports']['w'] / 2
 def shard_tf(s, k):
     j = k - T.KP
-    if j < s['ta']: return Matrix.Identity(4)
+    if j < s['ta']: return WTM.copy()
     tau = T.phys_t(j) - T.phys_t(s['ta'])
     th, tr = 0.18, 0.14
     hd = s['vh'] * th * (1 - math.exp(-tau / th))
-    zd = s['vz'] * tau - 0.5 * 9.81 * tau * tau
+    zd = s['vz'] * tau - (0.0 if BUL else 0.5 * 9.81 * tau * tau)
     ang = s['w'] * tr * (1 - math.exp(-tau / tr))
     Rm = Euler(tuple(ang)).to_matrix().to_4x4()
     c = Vector(tuple(s['c']))
     M = Matrix.Translation(c + Vector((hd[0], hd[1], zd))) @ Rm @ Matrix.Translation(-c)
+    if BUL: M = Matrix.Translation((0, 0, -0.5 * 9.81 * tau * tau)) @ WTM @ M
     floor = (ZB if s['sup'] else 0.0)
     low = min((M @ Vector(tuple(v))).z for v in s['v'])
     if low < floor: M = Matrix.Translation((0, 0, floor - low)) @ M
     return M
 
+def imp_pos(k):
+    if BUL:
+        if k < T.KP: return CP - Vector((T.gap(k), 0, 0))
+        return CP + Vector((T.V * 0.85 * T.phys_t(k - T.KP), 0, 0))
+    return Vector((0, 0, imp_z(k)))
 def imp_z(k):
     if k < T.KP: return ZT + T.gap(k)
     tau = T.phys_t(k - T.KP)
@@ -393,8 +426,8 @@ AZW, AZM, AZP = CAM.get('az_wide', -16), CAM.get('az_macro', -4), CAM.get('az_po
 WIDE_T = Vector(tuple(CAM.get('wide_target', (0, 0, ZT * 0.5 + 0.03))))
 def state(k):
     g = max(T.gap(k), 0.0); p = T.pull(k)
-    top = Vector((0, 0, ZT))
-    mid = top + Vector((0, 0, g / 2 - T.aim_drop(k)))
+    top = CP.copy()
+    mid = (top - Vector((g / 2, 0, 0))) if BUL else top + Vector((0, 0, g / 2 - T.aim_drop(k)))
     aim = mid.lerp(WIDE_T, p ** 2.5)
     if k <= T.KF:
         u = sm(k / T.KF); lens = 50 + 50 * u; az = AZW + (AZM - 2 - AZW) * u; el = ELW + (ELM - ELW) * u
@@ -417,7 +450,10 @@ for k in range(0, T.NF):
     cam.location = s['loc']; cam.keyframe_insert('location', frame=k)
     cam.rotation_quaternion = q; cam.keyframe_insert('rotation_quaternion', frame=k)
     cam.data.lens = s['lens']; cam.data.keyframe_insert('lens', frame=k)
-    iroot.location = (0, 0, imp_z(k)); iroot.keyframe_insert('location', frame=k)
+    iroot.location = imp_pos(k); iroot.keyframe_insert('location', frame=k)
+    if BUL:
+        sp = T.N(0) / T.HS_FPS - (T.N(k) / T.HS_FPS if k < T.KP else -T.phys_t(k - T.KP))
+        ispin.rotation_euler = (0, 0, 2 * math.pi * 3000 * sp); ispin.keyframe_insert('rotation_euler', frame=k)
     if IM.get('topple'):
         tq = T.smooth((T.phys_t(k - T.KP) - 0.02) / 0.22) if k >= T.KP else 0.0
         iroot.rotation_euler = tuple(math.radians(a + b * tq) for a, b in zip(IM.get('tilt', (0, 0, 0)), IM['topple']))
@@ -432,7 +468,7 @@ def linear(o):
     except AttributeError: fcs = [fc for ly in ad.action.layers for st in ly.strips for cb in st.channelbags for fc in cb.fcurves]
     for fc in fcs:
         for kp in fc.keyframe_points: kp.interpolation = 'LINEAR'
-for o in [cam, cam.data, iroot] + [s['o'] for s in SH]: linear(o)
+for o in [cam, cam.data, iroot] + ([ispin] if BUL else []) + [s['o'] for s in SH]: linear(o)
 
 # ------------------------------------------------------------------ render
 r = sc.render; r.engine = 'CYCLES'; sc.cycles.device = 'CPU'
@@ -447,6 +483,22 @@ r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGB'; r.ima
 sc.view_settings.view_transform = 'Khronos PBR Neutral'; sc.view_settings.exposure = C.get('exposure', -0.8)
 if os.environ.get('DRYRUN'):
     print('impactor', [round(v, 3) for v in iroot.matrix_world.translation], 'ZT', ZT); sys.exit()
+BP = bool(os.environ.get('BLUEPRINT'))
+if BP:
+    sc.render.use_freestyle = True; sc.render.film_transparent = True
+    sc.render.line_thickness_mode = 'ABSOLUTE'; sc.render.line_thickness = 1.0
+    vl = sc.view_layers[0]; vl.use_freestyle = True; fs = vl.freestyle_settings; fs.crease_angle = math.radians(140)
+    ls = fs.linesets[0] if len(fs.linesets) else fs.linesets.new('bp')
+    ls.select_by_visibility = True; ls.select_by_edge_types = True; ls.select_silhouette = True; ls.select_border = True
+    ls.select_crease = True; ls.select_by_collection = True; ls.collection = BPC
+    if ls.linestyle is None: ls.linestyle = bpy.data.linestyles.new('bp_ls')
+    st = ls.linestyle; st.color = (1, 1, 1); st.thickness = 1.7; st.use_dashed_line = True; st.dash1 = 6; st.gap1 = 4
+    hold_m = bpy.data.materials.new('holdout'); hold_m.use_nodes = True; hn = hold_m.node_tree
+    hn.nodes.remove(hn.nodes['Principled BSDF']); ho = hn.nodes.new('ShaderNodeHoldout'); hn.links.new(ho.outputs[0], hn.nodes['Material Output'].inputs['Surface'])
+    for o in bpy.data.objects:
+        if o.type == 'MESH':
+            o.data.materials.clear(); o.data.materials.append(hold_m)
+    r.image_settings.color_mode = 'RGBA'; sc.cycles.samples = 2; sc.cycles.use_denoising = False
 for k in KS:
     t0 = time.time(); sc.frame_set(k)
     s = state(k); cam.data.dof.focus_distance = s['focus']; cam.data.dof.aperture_fstop = s['fstop']
